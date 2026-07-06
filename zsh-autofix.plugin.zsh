@@ -81,7 +81,15 @@ function _zsh_autofix_log() {
 
 function _zsh_autofix_should_skip_capture() {
     local cmd="$1"
-    local first_word="${${(z)cmd}[1]}"
+    # Must assign to an array variable before indexing - `${${(z)cmd}[1]}`
+    # silently collapses to character-indexing (first_word="i" for "ipython")
+    # when cmd is a single word with no arguments, since the (z)-split result
+    # isn't forced into array context in that nested form. This let every
+    # single-word denylisted command (ipython, vim, ssh, top, ...) slip past
+    # the denylist and get its stderr captured for its whole session.
+    local -a _words
+    _words=("${(z)cmd}")
+    local first_word="${_words[1]}"
     [[ -z "$first_word" ]] && return 0
 
     local -a denylist
@@ -239,8 +247,14 @@ Predicted next command:"
             -d "$data" > "$fifo" 2>/dev/null
     } &!
 
+    # sysopen -o cloexec (not plain `exec {fd}<`) so this fd is NOT inherited
+    # by whatever command runs next - without cloexec, a program launched
+    # while a suggestion is still in flight (e.g. right after a failed
+    # command) would inherit this open pipe, which can confuse fd-sensitive
+    # event loops (this is how it broke ipython's prompt_toolkit).
+    zmodload zsh/system
     integer fd
-    exec {fd}<"$fifo"
+    sysopen -r -o cloexec -u fd "$fifo"
     typeset -g _ZSH_AUTOFIX_FD=$fd
     typeset -g _ZSH_AUTOFIX_FIFO="$fifo"
     zle -F -w "$fd" _zsh_autofix_handler

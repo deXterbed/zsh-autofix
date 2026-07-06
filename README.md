@@ -263,6 +263,43 @@ restored stderr, not our temp file.
 `local status=...` throws `read-only variable: status`. Use another name
 (`git_status`). Same class: `path`, `pipestatus`, etc. are special too.
 
+### 6b. `${${(z)cmd}[1]}` silently breaks on single-word commands
+
+The denylist check extracted the first word of a command with
+`${${(z)cmd}[1]}`. This works correctly for multi-word commands
+(`"vim foo.txt"` → `vim`), but for a command with **no arguments** — `vim`,
+`ssh`, `top`, and critically `ipython` — it silently collapses to
+**character-indexing** instead of array-indexing, returning just the first
+*character* (`ipython` → `i`). That never matches anything in the denylist,
+so every single-word denylisted command had its stderr captured (redirected
+to a file) for its **entire session** instead of being skipped.
+
+This is what actually broke `ipython`: with stderr silently pointed at a
+file instead of the terminal, `sys.stderr.isatty()` returns `False`, which
+is exactly the kind of thing an interactive REPL's terminal/signal handling
+(`prompt_toolkit`, in ipython's case) can choke on - manifesting as broken
+Ctrl-C handling (`KeyboardInterrupt escaped interact()` looping). It's
+deterministic, not timing-dependent, which is why it reproduced on a
+completely fresh session with `ipython` as the very first command - a real
+in-flight-request race (see lesson 4) was a red herring investigated first
+and ruled out by testing.
+
+**Fix:** force array context explicitly before indexing, rather than relying
+on the nested substitution to infer it:
+
+```zsh
+local -a _words
+_words=("${(z)cmd}")
+local first_word="${_words[1]}"
+```
+
+**Lesson:** don't trust a nested parameter expansion's array-vs-scalar
+behavior implicitly - assign to an explicit array variable first if you need
+guaranteed array semantics, especially for something like a denylist check
+where a silent wrong answer (rather than an error) is the failure mode. This
+also argues for testing denylist/allowlist logic against single-word inputs
+specifically, not just the multi-word examples that happen to look right.
+
 ### 7. Model "thinking" trades latency for depth — made configurable
 
 `deepseek-v4-flash` (and other hybrid-reasoning models) emit a verbose
