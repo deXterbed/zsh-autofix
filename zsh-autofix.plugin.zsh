@@ -16,6 +16,13 @@
 (( ! ${+ZSH_AUTOFIX_TIMEOUT} )) &&
     typeset -g ZSH_AUTOFIX_TIMEOUT=6
 
+# Whether the model is allowed to use extended "thinking"/reasoning before
+# answering. Hybrid-reasoning models (e.g. deepseek-v4-flash) are much slower
+# with this on - disabled by default since this runs after every failure and
+# latency matters. Models that don't support thinking just ignore the field.
+(( ! ${+ZSH_AUTOFIX_THINK} )) &&
+    typeset -g ZSH_AUTOFIX_THINK=false
+
 (( ! ${+ZSH_AUTOFIX_DEBUG} )) &&
     typeset -g ZSH_AUTOFIX_DEBUG=false
 
@@ -216,7 +223,8 @@ Predicted next command:"
 
     local data
     data=$(jq -n --arg model "$ZSH_AUTOFIX_MODEL" --arg prompt "$prompt" \
-        '{model: $model, prompt: $prompt, stream: false, think: false}')
+        --argjson think "$ZSH_AUTOFIX_THINK" \
+        '{model: $model, prompt: $prompt, stream: false, think: $think}')
 
     _zsh_autofix_log "request: ${data}"
 

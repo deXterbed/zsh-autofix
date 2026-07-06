@@ -72,6 +72,7 @@ least above `source $ZSH/oh-my-zsh.sh`):
 | `ZSH_AUTOFIX_MODEL` | `deepseek-v4-flash:cloud` | Ollama model. A **fast** model matters — it runs after every failed command. |
 | `ZSH_AUTOFIX_ON_ERROR_ONLY` | `true` | Only suggest after a non-zero exit. Set `false` to suggest after every command. |
 | `ZSH_AUTOFIX_TIMEOUT` | `6` | Seconds before the model call is abandoned. |
+| `ZSH_AUTOFIX_THINK` | `false` | Whether the model may use extended "thinking"/reasoning before answering. Slower when `true`. Ignored by models that don't support it. |
 | `ZSH_AUTOFIX_CAPTURE_ENABLED` | `true` | Master switch for the stderr-capture machinery. |
 | `ZSH_AUTOFIX_OUTPUT_MAX_LINES` | `50` | How many trailing stderr lines to send to the model. |
 | `ZSH_AUTOFIX_OUTPUT_DENYLIST` | *(editors, pagers, ssh, sudo, REPLs, …)* | Commands whose stderr is **never** captured. |
@@ -119,9 +120,17 @@ ollama pull deepseek-v4-flash:cloud   # cloud - runs on Ollama's servers
   servers on every failure (see the privacy note in Known issues).
 - **If you switch to a bigger/slower model**, raise `ZSH_AUTOFIX_TIMEOUT`
   (default `6` seconds) so it isn't cut off mid-response.
-- **`"think": false` is hardcoded** in the request (see lesson #7 below) —
-  if your chosen model doesn't support hybrid reasoning, this field is simply
-  ignored by Ollama, so it's safe to leave as-is for any model.
+- **`ZSH_AUTOFIX_THINK` controls "thinking"/reasoning** (default `false`, see
+  lesson #7 below) — hybrid-reasoning models (like the default
+  `deepseek-v4-flash`) are noticeably slower with this on, so it's off unless
+  you explicitly want deeper reasoning at the cost of speed:
+
+  ```zsh
+  export ZSH_AUTOFIX_THINK=true
+  ```
+
+  Safe to leave at the default for any model — one that doesn't support
+  thinking simply ignores the field.
 
 ---
 
@@ -254,12 +263,15 @@ restored stderr, not our temp file.
 `local status=...` throws `read-only variable: status`. Use another name
 (`git_status`). Same class: `path`, `pipestatus`, etc. are special too.
 
-### 7. Disable model "thinking" for latency
+### 7. Model "thinking" trades latency for depth — made configurable
 
 `deepseek-v4-flash` (and other hybrid-reasoning models) emit a verbose
-`"thinking"` field that ~3-4x'd response time and caused timeouts. Passing
-`"think": false` in the request body dropped a typical call from ~2s to ~0.6s.
-Always test the raw model latency; don't assume.
+`"thinking"` field when reasoning is on, which ~3-4x'd response time and
+caused timeouts. Passing `"think": false` in the request body dropped a
+typical call from ~2s to ~0.6s. This is now exposed as `ZSH_AUTOFIX_THINK`
+(default `false`) rather than hardcoded, in case a future model or use case
+genuinely benefits from deeper reasoning despite the latency cost. Always
+test the raw model latency before assuming a setting is safe either way.
 
 ### 8. Never re-source this plugin into a live shell
 
