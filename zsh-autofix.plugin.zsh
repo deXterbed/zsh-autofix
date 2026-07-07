@@ -52,13 +52,15 @@ typeset -g _ZSH_AUTOFIX_TTY="${$(tty 2>/dev/null):-}"
 # progress to the end. These pass through untouched. Extend via
 # ZSH_AUTOFIX_OUTPUT_DENYLIST="existing list plus-more" in .zshrc.
 (( ! ${+ZSH_AUTOFIX_OUTPUT_DENYLIST} )) &&
-    typeset -g ZSH_AUTOFIX_OUTPUT_DENYLIST="vim vi nvim emacs emacsclient nano pico \
-        less more man watch top htop btop \
+    typeset -g ZSH_AUTOFIX_OUTPUT_DENYLIST="vim vi nvim emacs emacsclient nano pico micro joe \
+        less more man watch top htop btop glances ncdu ranger mc \
         ssh mosh telnet ftp sftp sudo su \
         tmux screen \
         mysql psql sqlite3 redis-cli mongo mongosh \
         python python3 node irb ipython R ghci \
-        fzf lazygit lazydocker k9s crontab"
+        fzf lazygit lazydocker tig gitui k9s crontab \
+        vercel netlify heroku wrangler railway supabase flyctl doctl expo eas ngrok \
+        aws gcloud az terraform pulumi ansible-playbook"
 
 read -r -d '' _ZSH_AUTOFIX_SYSTEM_PROMPT <<- 'EOM'
 A shell command just failed with a non-zero exit code. Given the command and
